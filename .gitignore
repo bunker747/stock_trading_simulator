@@ -1,0 +1,16 @@
+# Environment
+.env
+*.local
+
+# Dependencies & Build outputs
+node_modules/
+dist/
+packages/shared/dist/
+backend/dist/
+frontend/dist/
+*.tsbuildinfo
+
+# Editor / OS
+.vscode/
+.DS_Store
+Thumbs.db

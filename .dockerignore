@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+!.env.example
+node_modules
+frontend
+packages/shared/dist
+backend/dist
+*.log
+.DS_Store

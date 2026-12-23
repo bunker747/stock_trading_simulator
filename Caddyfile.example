@@ -1,0 +1,11 @@
+# 아래 도메인을 본인 도메인 또는 무료 도메인(예: DuckDNS, <서버IP>.nip.io)으로 교체한 뒤
+# 파일 이름을 `Caddyfile`로 저장하세요.
+#
+# 예시:
+#   my-toss-api.duckdns.org {
+#       reverse_proxy backend:8000
+#   }
+
+your-api-domain.example.com {
+    reverse_proxy backend:8000
+}

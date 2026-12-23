@@ -1,0 +1,113 @@
+import crypto from 'node:crypto';
+import cors from 'cors';
+import express, { type NextFunction, type Request, type Response } from 'express';
+import { ZodError } from 'zod';
+import { credentialsStore } from './config.js';
+import { createAppKeyMiddleware } from './middleware/appKeyAuth.js';
+import { accountRouter } from './routes/account.js';
+import { authRouter } from './routes/auth.js';
+import { marketRouter } from './routes/market.js';
+import { simulateRouter } from './routes/simulate.js';
+import { TossAPIError } from './tossClient.js';
+
+export interface CreateAppOptions {
+  /** Override APP_ACCESS_KEY (primarily for unit tests). */
+  appAccessKeyOverride?: string | null;
+}
+
+const DEFAULT_ALLOWED_ORIGINS = [
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:4173',
+  'http://127.0.0.1:4173',
+  'capacitor://localhost',
+  'http://localhost',
+  'https://localhost',
+  'tauri://localhost',
+];
+
+export function createApp(options?: CreateAppOptions) {
+  const app = express();
+  const allowedOrigins = new Set([
+    ...DEFAULT_ALLOWED_ORIGINS,
+    ...credentialsStore.corsOrigins,
+  ]);
+
+  const getExpectedKey = () =>
+    options && 'appAccessKeyOverride' in options
+      ? (options.appAccessKeyOverride ?? null)
+      : credentialsStore.appAccessKey;
+
+  app.use(
+    cors({
+      origin: (origin, callback) => {
+        // Allow non-browser / curl / mobile native requests with no Origin header
+        if (!origin || allowedOrigins.has(origin) || allowedOrigins.has('*')) {
+          callback(null, true);
+          return;
+        }
+        callback(new Error(`CORS origin not allowed: ${origin}`));
+      },
+      credentials: true,
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-App-Key'],
+    }),
+  );
+  app.use(express.json({ limit: '5mb' }));
+
+  app.get('/api/health', (_req, res) => {
+    res.json({
+      status: 'ok',
+      runtime: 'typescript-express',
+      auth_protected: Boolean(getExpectedKey()),
+    });
+  });
+
+  app.get('/api/auth/access-check', (req, res) => {
+    const expected = getExpectedKey();
+    if (!expected) {
+      res.json({ required: false, valid: true });
+      return;
+    }
+    const provided = req.header('x-app-key')?.trim() || '';
+    const bufA = Buffer.from(provided, 'utf-8');
+    const bufB = Buffer.from(expected, 'utf-8');
+    const valid = bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB);
+    res.json({ required: true, valid });
+  });
+
+  app.use(createAppKeyMiddleware(getExpectedKey));
+
+  app.use('/api/auth', authRouter);
+  app.use('/api/market', marketRouter);
+  app.use('/api/account', accountRouter);
+  app.use('/api/simulate', simulateRouter);
+
+  // Central error handler
+  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    if (err instanceof TossAPIError) {
+      res.status(err.statusCode).json({
+        error: err.message,
+        code: err.errorCode,
+        detail: err.detail,
+      });
+      return;
+    }
+
+    if (err instanceof ZodError) {
+      const firstIssue = err.issues[0];
+      res.status(400).json({
+        error: firstIssue
+          ? `요청 값이 올바르지 않습니다 (${firstIssue.path.join('.')}: ${firstIssue.message})`
+          : '요청 값이 올바르지 않습니다.',
+        code: 'VALIDATION_ERROR',
+        detail: err.issues,
+      });
+      return;
+    }
+
+    const message = err instanceof Error ? err.message : '알 수 없는 서버 오류가 발생했습니다.';
+    res.status(500).json({ error: message, code: 'INTERNAL_SERVER_ERROR' });
+  });
+
+  return app;
+}

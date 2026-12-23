@@ -1,0 +1,36 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: toss-sim-backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "8000"
+    ports:
+      - "8000:8000"
+
+  # 선택 사항: 자동 HTTPS (Let's Encrypt) 적용 시
+  # 1) Caddyfile.example 을 Caddyfile 로 복사하고 도메인 수정
+  # 2) docker compose --profile https up -d --build
+  caddy:
+    image: caddy:2-alpine
+    container_name: toss-sim-caddy
+    profiles: ["https"]
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+
+volumes:
+  caddy_data:
+  caddy_config:

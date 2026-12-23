@@ -1,0 +1,19 @@
+{
+  "name": "stock-trading-simulator",
+  "private": true,
+  "workspaces": [
+    "packages/shared",
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "concurrently -n API,WEB -c blue,magenta \"npm --workspace=@toss-sim/backend run dev\" \"npm --workspace=@toss-sim/frontend run dev\"",
+    "dev:backend": "npm --workspace=@toss-sim/backend run dev",
+    "dev:frontend": "npm --workspace=@toss-sim/frontend run dev",
+    "build": "npm --workspace=@toss-sim/shared run build && npm --workspace=@toss-sim/backend run build && npm --workspace=@toss-sim/frontend run build",
+    "test": "npm --workspace=@toss-sim/backend run test"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
