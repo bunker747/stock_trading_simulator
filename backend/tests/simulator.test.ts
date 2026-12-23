@@ -211,4 +211,13 @@ describe('Personal Access Key Middleware (APP_ACCESS_KEY)', () => {
     const rootRes = await request(lockedApp).get('/');
     expect(rootRes.status).not.toBe(401);
   });
+
+  it('allows same-origin requests with Origin header (e.g. module scripts behind Caddy) without 500', async () => {
+    const res = await request(lockedApp)
+      .get('/api/health')
+      .set('Host', '35.212.137.137.nip.io')
+      .set('Origin', 'https://35.212.137.137.nip.io');
+    expect(res.status).toBe(200);
+    expect(res.headers['access-control-allow-origin']).toBe('https://35.212.137.137.nip.io');
+  });
 });

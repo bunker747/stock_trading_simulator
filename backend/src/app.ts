@@ -30,6 +30,8 @@ const DEFAULT_ALLOWED_ORIGINS = [
 
 export function createApp(options?: CreateAppOptions) {
   const app = express();
+  app.set('trust proxy', 1);
+
   const allowedOrigins = new Set([
     ...DEFAULT_ALLOWED_ORIGINS,
     ...credentialsStore.corsOrigins,
@@ -41,17 +43,37 @@ export function createApp(options?: CreateAppOptions) {
       : credentialsStore.appAccessKey;
 
   app.use(
-    cors({
-      origin: (origin, callback) => {
-        // Allow non-browser / curl / mobile native requests with no Origin header
-        if (!origin || allowedOrigins.has(origin) || allowedOrigins.has('*')) {
-          callback(null, true);
-          return;
+    cors((req, callback) => {
+      const origin = req.header('origin');
+      if (!origin || allowedOrigins.has(origin) || allowedOrigins.has('*')) {
+        callback(null, {
+          origin: true,
+          credentials: true,
+          allowedHeaders: ['Content-Type', 'Authorization', 'X-App-Key'],
+        });
+        return;
+      }
+
+      // Always allow same-origin requests (e.g. <script type="module" crossorigin> behind Caddy)
+      const host = req.header('x-forwarded-host') || req.header('host');
+      if (host) {
+        try {
+          const originHost = new URL(origin).host;
+          if (originHost === host) {
+            callback(null, {
+              origin: true,
+              credentials: true,
+              allowedHeaders: ['Content-Type', 'Authorization', 'X-App-Key'],
+            });
+            return;
+          }
+        } catch {
+          // Invalid Origin header
         }
-        callback(new Error(`CORS origin not allowed: ${origin}`));
-      },
-      credentials: true,
-      allowedHeaders: ['Content-Type', 'Authorization', 'X-App-Key'],
+      }
+
+      // Cleanly disallow unknown cross-origins without throwing HTTP 500
+      callback(null, { origin: false });
     }),
   );
   app.use(express.json({ limit: '5mb' }));
