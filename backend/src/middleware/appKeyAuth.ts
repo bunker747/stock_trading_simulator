@@ -22,6 +22,12 @@ export function createAppKeyMiddleware(getExpectedKey: () => string | null) {
       return;
     }
 
+    // Only protect /api/* endpoints; allow static frontend assets & SPA routes to load
+    if (!req.path.startsWith('/api/') && req.path !== '/api') {
+      next();
+      return;
+    }
+
     // Allow CORS preflight and public health / access-check probes
     if (
       req.method === 'OPTIONS' ||

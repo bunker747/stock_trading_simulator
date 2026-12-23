@@ -1,8 +1,10 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { ZodError } from 'zod';
-import { credentialsStore } from './config.js';
+import { credentialsStore, PROJECT_ROOT } from './config.js';
 import { createAppKeyMiddleware } from './middleware/appKeyAuth.js';
 import { accountRouter } from './routes/account.js';
 import { authRouter } from './routes/auth.js';
@@ -81,6 +83,16 @@ export function createApp(options?: CreateAppOptions) {
   app.use('/api/market', marketRouter);
   app.use('/api/account', accountRouter);
   app.use('/api/simulate', simulateRouter);
+
+  // Serve built React frontend (frontend/dist) when available (e.g. Docker / single-VM cloud deployment)
+  const frontendDistDir = path.join(PROJECT_ROOT, 'frontend', 'dist');
+  const frontendIndexHtml = path.join(frontendDistDir, 'index.html');
+  if (fs.existsSync(frontendIndexHtml)) {
+    app.use(express.static(frontendDistDir));
+    app.get(/^(?!\/api(?:\/|$)).*/, (_req, res) => {
+      res.sendFile(frontendIndexHtml);
+    });
+  }
 
   // Central error handler
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

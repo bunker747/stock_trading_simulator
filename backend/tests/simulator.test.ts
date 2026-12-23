@@ -206,4 +206,9 @@ describe('Personal Access Key Middleware (APP_ACCESS_KEY)', () => {
       .set('Authorization', 'Bearer my-secret-pass-2026');
     expect(withBearer.status).toBe(200);
   });
+
+  it('does not block non-API root path with APP_KEY_REQUIRED so frontend lock UI can load', async () => {
+    const rootRes = await request(lockedApp).get('/');
+    expect(rootRes.status).not.toBe(401);
+  });
 });

@@ -3,8 +3,11 @@
 .env.*
 !.env.example
 node_modules
-frontend
+frontend/node_modules
+backend/node_modules
+packages/shared/node_modules
 packages/shared/dist
 backend/dist
+frontend/dist
 *.log
 .DS_Store

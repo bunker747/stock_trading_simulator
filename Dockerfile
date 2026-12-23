@@ -1,4 +1,4 @@
-# Multi-stage production Dockerfile for @toss-sim/backend (Oracle Cloud / Docker)
+# Multi-stage production Dockerfile for @toss-sim/backend + built React frontend
 FROM node:22-alpine AS builder
 
 WORKDIR /app
@@ -7,18 +7,21 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/shared/package.json ./packages/shared/
 COPY backend/package.json ./backend/
+COPY frontend/package.json ./frontend/
 
-# Install workspace dependencies needed for shared + backend
-RUN npm ci --workspace=@toss-sim/shared --workspace=@toss-sim/backend
+# Install all workspace dependencies (shared + backend + frontend)
+RUN npm ci
 
-# Copy source files and build
+# Copy source files and build shared -> backend -> frontend
 COPY packages/shared ./packages/shared
 COPY backend ./backend
+COPY frontend ./frontend
 
 RUN npm --workspace=@toss-sim/shared run build \
- && npm --workspace=@toss-sim/backend run build
+ && npm --workspace=@toss-sim/backend run build \
+ && npm --workspace=@toss-sim/frontend run build
 
-# Prune devDependencies for lean runtime image
+# Prune devDependencies for lean runtime image (backend runtime only)
 RUN npm prune --omit=dev --workspace=@toss-sim/shared --workspace=@toss-sim/backend
 
 # --- Production Runtime ---
@@ -35,6 +38,7 @@ COPY --from=builder --chown=node:node /app/packages/shared/package.json ./packag
 COPY --from=builder --chown=node:node /app/packages/shared/dist ./packages/shared/dist
 COPY --from=builder --chown=node:node /app/backend/package.json ./backend/
 COPY --from=builder --chown=node:node /app/backend/dist ./backend/dist
+COPY --from=builder --chown=node:node /app/frontend/dist ./frontend/dist
 
 USER node
 EXPOSE 8000
